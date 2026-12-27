@@ -112,7 +112,7 @@ jobs:
             case "$p" in
               notifications) perm POST_NOTIFICATIONS ;;
               camera) perm CAMERA; feat android.hardware.camera ;;
-              microphone) perm RECORD_AUDIO; perm MODIFY_AUDIO_SETTINGS; feat android.hardware.microphone ;;
+              microphone) perm RECORD_AUDIO; perm MODIFY_AUDIO_SETTINGS; perm USE_FULL_SCREEN_INTENT; feat android.hardware.microphone ;;
               location) perm ACCESS_COARSE_LOCATION; perm ACCESS_FINE_LOCATION; feat android.hardware.location; feat android.hardware.location.gps ;;
               vibrate) perm VIBRATE ;;
               "") ;;
