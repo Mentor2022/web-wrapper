@@ -82,7 +82,18 @@ jobs:
                (.icon as $i | $icons | index($i) != null)))
           ' >/dev/null || { echo "bad config_json"; exit 1; }
           # keep only the keys we know, so nothing else can reach the app
-          printf '%s' "$CONFIG_JSON" | jq -c '{v: 1, theme: {primary: .theme.primary, splash: .theme.splash, bg: .theme.bg}, lock: (.lock == true), pull: (.pull != false), offline_title: (.offline_title // ""), offline_msg: (.offline_msg // ""), tabs: [(.tabs // [])[] | {label, url, icon}], exit_confirm: (.exit_confirm == true), rate_url: (.rate_url // ""), shortcuts: [(.shortcuts // [])[] | {label, url}]}' > "$RUNNER_TEMP/config.json"
+          printf '%s' "$CONFIG_JSON" | jq -c '
+            def hex: type=="string" and test("^#[0-9A-Fa-f]{6}$");
+            def str(n): type=="string" and length<=n;
+            {v: 1,
+             theme: ({primary: .theme.primary, splash: .theme.splash, bg: .theme.bg}
+               + (.theme | {spinner, mode, dark_web, d_primary, d_splash, d_bg} | with_entries(select(.value != null and (if .key=="mode" then (.value=="light" or .value=="dark" or .value=="auto") elif .key=="dark_web" then (.value|type=="boolean") else (.value|hex) end))))),
+             lock: (.lock == true), pull: (.pull != false), offline_title: (.offline_title // ""), offline_msg: (.offline_msg // ""),
+             tabs: [(.tabs // [])[] | {label, url, icon}], exit_confirm: (.exit_confirm == true), rate_url: (.rate_url // ""),
+             shortcuts: [(.shortcuts // [])[] | {label, url}]}
+            + (if (.push.topic? // "" | str(100) and test("^[A-Za-z0-9_.~%-]+$")) then {push: {topic: .push.topic}} else {} end)
+            + (if (.update.url? // "" | str(299) and test("^https://[^[:space:]\"]+$")) then {update: {url: .update.url}} else {} end)
+          ' > "$RUNNER_TEMP/config.json"
           cat "$RUNNER_TEMP/config.json"
 
       - uses: actions/checkout@v4
