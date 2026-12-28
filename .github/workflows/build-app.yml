@@ -92,9 +92,12 @@ jobs:
              tabs: [(.tabs // [])[] | {label, url, icon}], exit_confirm: (.exit_confirm == true), rate_url: (.rate_url // ""),
              shortcuts: [(.shortcuts // [])[] | {label, url}]}
             + (if (.push.topic? // "" | str(100) and test("^[A-Za-z0-9_.~%-]+$")) then {push: {topic: .push.topic}} else {} end)
+            + (if (.share.url? // "" | str(299) and test("^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/%?=&#:+-]*)?\\z")) then {share: {url: .share.url}} else {} end)
             + (if (.update.url? // "" | str(299) and test("^https://[^[:space:]\"]+$")) then {update: {url: .update.url}} else {} end)
           ' > "$RUNNER_TEMP/config.json"
           cat "$RUNNER_TEMP/config.json"
+          # "Share to this app" is on only when the settings carry share.url
+          echo "SHARE_URL=$(jq -r '.share.url // ""' "$RUNNER_TEMP/config.json")" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
 
@@ -210,6 +213,15 @@ jobs:
           cp extracted/WebWrapper/app/build/outputs/apk/release/app-release.apk "$SUB_ID.apk"
           cp extracted/WebWrapper/app/build/outputs/bundle/release/app-release.aab "$SUB_ID.aab"
 
+      # The file the customer puts on their website so their links open in the app
+      - name: Make assetlinks.json
+        run: |
+          FP=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
+            | awk '/SHA256:/ {print $2; exit}')
+          [[ "$FP" =~ ^([0-9A-F]{2}:){31}[0-9A-F]{2}$ ]] || { echo "could not read the key fingerprint"; exit 1; }
+          jq -n --arg id "$APP_ID" --arg fp "$FP" '[{relation: ["delegate_permission/common.handle_all_urls"],
+            target: {namespace: "android_app", package_name: $id, sha256_cert_fingerprints: [$fp]}}]' > "$SUB_ID-assetlinks.json"
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: app-${{ inputs.submission_id }}
@@ -218,3 +230,4 @@ jobs:
           files: |
             ${{ inputs.submission_id }}.apk
             ${{ inputs.submission_id }}.aab
+            ${{ inputs.submission_id }}-assetlinks.json
